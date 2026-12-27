@@ -8,12 +8,13 @@
   <script src="https://js.paystack.co/v1/inline.js"></script>
 </head>
 <body>
+  <div id="toastBox" class="toast hidden"></div>
+
   <header class="navbar">
     <div id="homeLogoBtn" class="logo">🎬 BGP <span>TV</span></div>
     <input type="text" id="searchInput" class="search-bar" placeholder="Search skits, music, VIP...">
     <div class="nav-actions">
       <button id="authNavBtn" class="auth-btn">👤 Sign In</button>
-      <!-- Hidden from visitors! Tap/click "BGP TV" logo 5 times to unlock Owner mode -->
       <button id="toggleStudioBtn" class="studio-btn hidden">+ Upload</button>
     </div>
   </header>
@@ -65,7 +66,7 @@
       </form>
     </section>
 
-    <!-- Dedicated Watch Screen (Hides Home Grid While Watching) -->
+    <!-- Dedicated Watch Screen -->
     <section id="theaterSection" class="theater hidden">
       <div class="theater-top-bar">
         <button id="backHomeBtn" class="back-btn">← Back to Home</button>
@@ -80,7 +81,7 @@
       </div>
 
       <div id="playerContainer" class="video-wrapper">
-        <video id="mainPlayer" controls playsinline></video>
+        <video id="mainPlayer" controls playsinline preload="metadata"></video>
       </div>
 
       <div class="now-playing-info">
@@ -91,7 +92,8 @@
 
       <div class="action-bar">
         <button id="likeBtn" class="action-btn">❤️ Like (<span id="likeCount">0</span>)</button>
-        <button id="whatsappShareBtn" class="action-btn whatsapp-btn">📲 Share on WhatsApp</button>
+        <button id="whatsappShareBtn" class="action-btn whatsapp-btn">📲 WhatsApp</button>
+        <button id="copyLinkBtn" class="action-btn">🔗 Copy Link</button>
         <button id="tipCreatorBtn" class="action-btn tip-btn">💸 Tip Creator (Min ₦500)</button>
       </div>
 
@@ -112,19 +114,21 @@
     <!-- Home Feed Screen -->
     <div id="homeFeedSection">
       <div id="globalAdBanner" class="global-ad">
-        📢 <strong>Promote Your Brand or Music on BGP TV!</strong> — Reach thousands of viewers daily.
+        🔥 <strong>BGP TV Entertainment Hub</strong> — Watch viral comedy skits, music drops & VIP exclusives!
       </div>
 
       <section class="filters">
         <button class="filter-btn active" data-cat="All">All</button>
-        <button class="filter-btn" data-cat="Trending">Trending</button>
-        <button class="filter-btn" data-cat="Comedy">Comedy</button>
-        <button class="filter-btn" data-cat="Music">Music</button>
+        <button class="filter-btn" data-cat="Trending">🔥 Trending</button>
+        <button class="filter-btn" data-cat="Comedy">😂 Comedy</button>
+        <button class="filter-btn" data-cat="Music">🎵 Music</button>
         <button class="filter-btn" data-cat="VIP Exclusive">🔒 VIP Exclusive</button>
       </section>
 
       <section id="videoGrid" class="video-grid">
-        <p class="empty-msg">Loading videos...</p>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
       </section>
     </div>
   </main>

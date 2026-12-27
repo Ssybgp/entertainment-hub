@@ -2,6 +2,7 @@ const CLOUD_NAME = 'yeo59le9';
 const UPLOAD_PRESET = 'bgp_videos';
 const PAYSTACK_PUBLIC_KEY = 'pk_live_d655b9f192ebcfa13f4d719445c2d6ed7b89c957';
 
+const toastBox = document.getElementById('toastBox');
 const authNavBtn = document.getElementById('authNavBtn');
 const authModal = document.getElementById('authModal');
 const closeAuthModalBtn = document.getElementById('closeAuthModalBtn');
@@ -39,6 +40,7 @@ const activeStats = document.getElementById('activeStats');
 const likeBtn = document.getElementById('likeBtn');
 const likeCount = document.getElementById('likeCount');
 const whatsappShareBtn = document.getElementById('whatsappShareBtn');
+const copyLinkBtn = document.getElementById('copyLinkBtn');
 const tipCreatorBtn = document.getElementById('tipCreatorBtn');
 const sponsorBanner = document.getElementById('sponsorBanner');
 const sponsorBannerText = document.getElementById('sponsorBannerText');
@@ -48,16 +50,26 @@ const commentTextInput = document.getElementById('commentTextInput');
 const commentCount = document.getElementById('commentCount');
 const commentsList = document.getElementById('commentsList');
 
-let allVideos = [];
+let allVideos = JSON.parse(localStorage.getItem('bgp_cached_videos') || '[]');
 let currentCategory = 'All';
 let searchQuery = '';
 let activeVideo = null;
 let isRegisterMode = false;
 let logoTapCount = 0;
 let logoTapTimer = null;
+let toastTimer = null;
 
 let isOwnerMode = localStorage.getItem('bgp_owner') === 'true';
 let currentUser = JSON.parse(localStorage.getItem('bgp_user') || 'null');
+
+function showToast(msg) {
+  toastBox.textContent = msg;
+  toastBox.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastBox.classList.add('hidden');
+  }, 3200);
+}
 
 function applyOwnerUI() {
   if (isOwnerMode) {
@@ -80,7 +92,7 @@ homeLogoBtn.addEventListener('click', () => {
     isOwnerMode = !isOwnerMode;
     localStorage.setItem('bgp_owner', isOwnerMode ? 'true' : 'false');
     applyOwnerUI();
-    alert(isOwnerMode ? '🎬 Owner Studio Unlocked on this device!' : 'Owner Studio Hidden.');
+    showToast(isOwnerMode ? '🎬 Owner Studio Unlocked!' : 'Owner Studio Hidden');
     return;
   }
 
@@ -114,6 +126,7 @@ authNavBtn.addEventListener('click', () => {
       currentUser = null;
       localStorage.removeItem('bgp_user');
       updateAccountUI();
+      showToast('Signed out');
       if (activeVideo) openVideo(activeVideo);
     }
   } else {
@@ -169,12 +182,13 @@ authForm.addEventListener('submit', async (e) => {
       authForm.reset();
       authModal.classList.add('hidden');
       updateAccountUI();
+      showToast(`Welcome @${currentUser.username}!`);
       if (activeVideo) openVideo(activeVideo);
     } else {
-      alert(data.error || 'Authentication failed.');
+      showToast(data.error || 'Authentication failed');
     }
   } catch (err) {
-    alert('Network error. Please try again.');
+    showToast('Network error. Please try again.');
   }
 });
 
@@ -194,18 +208,37 @@ toggleStudioBtn.addEventListener('click', () => {
   creatorStudio.classList.toggle('hidden');
 });
 
+// Automatic Cloudinary Bandwidth & Speed Optimizer
 function getThumbnail(videoUrl) {
-  return videoUrl.replace(/\.[^/.]+$/, '.jpg');
+  if (!videoUrl) return '';
+  return videoUrl
+    .replace('/upload/', '/upload/q_auto,f_auto,w_600/')
+    .replace(/\.[^/.]+$/, '.jpg');
 }
 
-// Fetch & Render Videos
+function getOptimizedVideoUrl(videoUrl) {
+  if (!videoUrl || !videoUrl.includes('/upload/')) return videoUrl;
+  return videoUrl.replace('/upload/', '/upload/q_auto:good,f_auto,w_720/');
+}
+
+// Fetch & Render Videos (Instant Cache + Background Refresh)
 async function loadVideos() {
+  if (allVideos.length > 0) {
+    renderVideoGrid();
+  }
+
   try {
     const res = await fetch('/api/videos');
-    allVideos = await res.json();
-    renderVideoGrid();
+    const freshVideos = await res.json();
+    if (Array.isArray(freshVideos)) {
+      allVideos = freshVideos;
+      localStorage.setItem('bgp_cached_videos', JSON.stringify(allVideos));
+      renderVideoGrid();
+    }
   } catch (err) {
-    videoGrid.innerHTML = '<p class="empty-msg">Could not load videos. Please refresh.</p>';
+    if (allVideos.length === 0) {
+      videoGrid.innerHTML = '<p class="empty-msg">Waking up server... Refresh in a few seconds.</p>';
+    }
   }
 }
 
@@ -233,7 +266,7 @@ function renderVideoGrid() {
 
       return `
         <article class="video-card" data-id="${video._id}">
-          <div class="card-thumb" style="background-image: linear-gradient(rgba(0,0,0,0.25), rgba(0,0,0,0.65)), url('${thumbUrl}'); background-size: cover; background-position: center;">
+          <div class="card-thumb" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.65)), url('${thumbUrl}'); background-size: cover; background-position: center;">
             ${isVip ? '🔒' : '▶️'}
           </div>
           <div class="card-body">
@@ -281,7 +314,6 @@ async function openVideo(video) {
   likeCount.textContent = video.likes || 0;
   activeStats.textContent = `${video.views || 0} views • ${video.likes || 0} likes`;
 
-  // Sponsor Banner
   if (video.sponsorText && video.sponsorLink) {
     sponsorBannerText.textContent = video.sponsorText;
     sponsorBanner.href = video.sponsorLink;
@@ -290,7 +322,6 @@ async function openVideo(video) {
     sponsorBanner.classList.add('hidden');
   }
 
-  // VIP Lock Check
   const isVip = video.category === 'VIP Exclusive';
   const hasUnlocked =
     isOwnerMode ||
@@ -306,10 +337,9 @@ async function openVideo(video) {
   } else {
     vipLockScreen.classList.add('hidden');
     playerContainer.classList.remove('hidden');
-    mainPlayer.src = video.videoUrl;
+    mainPlayer.src = getOptimizedVideoUrl(video.videoUrl);
     mainPlayer.play().catch(() => {});
 
-    // Increment View Count
     fetch(`/api/videos/${video._id}/view`, { method: 'POST' })
       .then((res) => res.json())
       .then((updated) => {
@@ -330,7 +360,7 @@ async function openVideo(video) {
 unlockVipBtn.addEventListener('click', () => {
   if (!activeVideo) return;
   if (!currentUser) {
-    alert('Please sign in or create a free BGP TV account first so your VIP unlock is saved forever!');
+    showToast('Sign in first so your VIP unlock saves forever!');
     authModal.classList.remove('hidden');
     return;
   }
@@ -351,7 +381,7 @@ unlockVipBtn.addEventListener('click', () => {
       if (res.ok) {
         currentUser.unlockedVideos = data.unlockedVideos;
         localStorage.setItem('bgp_user', JSON.stringify(currentUser));
-        alert('🎉 VIP Video Unlocked & Saved to your BGP TV account!');
+        showToast('🎉 VIP Unlocked & Saved Forever!');
         openVideo(activeVideo);
       }
     }
@@ -368,16 +398,24 @@ likeBtn.addEventListener('click', async () => {
     activeVideo = updated;
     likeCount.textContent = updated.likes;
     activeStats.textContent = `${updated.views} views • ${updated.likes} likes`;
+    showToast('❤️ Liked!');
     const idx = allVideos.findIndex((v) => v._id === updated._id);
     if (idx !== -1) allVideos[idx] = updated;
   }
 });
 
-// WhatsApp Share
+// WhatsApp Share (Remove spaces in wa . me / ? text=)
 whatsappShareBtn.addEventListener('click', () => {
   if (!activeVideo) return;
   const shareText = `🎬 Watch "${activeVideo.title}" on BGP TV!\n${window.location.href}`;
-  window.open(`https://wa.me{encodeURIComponent(shareText)}`, '_blank');
+  window.open(`https://wa . me / ? text=${encodeURIComponent(shareText)}`, '_blank');
+});
+
+// Copy Link Button
+copyLinkBtn.addEventListener('click', () => {
+  navigator.clipboard.writeText(window.location.href).then(() => {
+    showToast('🔗 Link copied! Paste anywhere to share');
+  });
 });
 
 // Tip Creator (Custom Amount with ₦500 Minimum)
@@ -387,7 +425,7 @@ tipCreatorBtn.addEventListener('click', () => {
 
   const amountNaira = Number(rawAmount.replace(/,/g, '').trim());
   if (isNaN(amountNaira) || amountNaira < 500) {
-    alert('Minimum tip amount is ₦500. Please enter 500 or more.');
+    showToast('⚠️ Minimum tip amount is ₦500');
     return;
   }
 
@@ -396,7 +434,7 @@ tipCreatorBtn.addEventListener('click', () => {
     : prompt('Enter your email for the payment receipt:');
 
   if (!email || !email.includes('@')) {
-    alert('Please enter a valid email address.');
+    showToast('⚠️ Please enter a valid email address');
     return;
   }
 
@@ -406,7 +444,7 @@ tipCreatorBtn.addEventListener('click', () => {
     amount: Math.round(amountNaira * 100),
     currency: 'NGN',
     callback: function (response) {
-      alert(`🙏 Thank you for your ₦${amountNaira.toLocaleString()} tip to BGP TV! Ref: ${response.reference}`);
+      showToast(`🙏 Thank you for your ₦${amountNaira.toLocaleString()} tip!`);
     }
   });
   handler.openIframe();
@@ -439,7 +477,7 @@ commentForm.addEventListener('submit', async (e) => {
   if (!activeVideo) return;
 
   if (!currentUser) {
-    alert('Please sign in or create a free BGP TV account to comment!');
+    showToast('Sign in to comment with your verified badge!');
     authModal.classList.remove('hidden');
     return;
   }
@@ -458,12 +496,13 @@ commentForm.addEventListener('submit', async (e) => {
     activeVideo = updated;
     commentTextInput.value = '';
     renderComments(updated.comments || []);
+    showToast('💬 Comment posted!');
     const idx = allVideos.findIndex((v) => v._id === updated._id);
     if (idx !== -1) allVideos[idx] = updated;
   }
 });
 
-// Owner Upload Video via Cloudinary
+// Owner Upload Video via Cloudinary (Remove spaces in api . cloudinary . com / v1_1 /)
 videoForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const adminPassword = prompt('Enter Admin Password to publish:');
@@ -481,7 +520,7 @@ videoForm.addEventListener('submit', async (e) => {
     formData.append('file', file);
     formData.append('upload_preset', UPLOAD_PRESET);
 
-    const cloudRes = await fetch(`https://cloudinary.com{CLOUD_NAME}/video/upload`, {
+    const cloudRes = await fetch(`https://api . cloudinary . com / v1_1 /${CLOUD_NAME}/video/upload`, {
       method: 'POST',
       body: formData
     });
@@ -509,9 +548,9 @@ videoForm.addEventListener('submit', async (e) => {
 
     const saveData = await saveRes.json();
     if (!saveRes.ok) {
-      alert(saveData.error || 'Could not save video.');
+      showToast(saveData.error || 'Could not save video');
     } else {
-      alert('✅ Video Published to BGP TV!');
+      showToast('✅ Video Published to BGP TV!');
       videoForm.reset();
       creatorStudio.classList.add('hidden');
       loadVideos();
@@ -536,13 +575,18 @@ deleteActiveBtn.addEventListener('click', async () => {
   });
 
   if (res.ok) {
-    alert('🗑️ Video Deleted.');
+    showToast('🗑️ Video Deleted');
     goHome();
     loadVideos();
   } else {
-    alert('Wrong Admin Password!');
+    showToast('Wrong Admin Password!');
   }
 });
+
+// Keep Render awake while user is on the page
+setInterval(() => {
+  fetch('/api/ping').catch(() => {});
+}, 8 * 60 * 1000);
 
 // Initialize App
 applyOwnerUI();

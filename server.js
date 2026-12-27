@@ -4,8 +4,8 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const app = express();
 
-app.use(express.json());
-app.use(express.static(__dirname));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.static(__dirname, { maxAge: '1h' }));
 
 mongoose.connect(process.env.MONGO_URI)
   .then(() => console.log('Connected to Entertainment MongoDB!'))
@@ -41,6 +41,11 @@ const videoSchema = new mongoose.Schema({
 });
 
 const Video = mongoose.model('Video', videoSchema);
+
+// Fast Health Check & Anti-Sleep Endpoint for Render
+app.get('/api/ping', (req, res) => {
+  res.status(200).json({ status: 'awake', time: Date.now() });
+});
 
 // Register new user
 app.post('/api/register', async (req, res) => {
@@ -118,8 +123,12 @@ app.post('/api/users/:userId/unlock', async (req, res) => {
 
 // Get all videos
 app.get('/api/videos', async (req, res) => {
-  const videos = await Video.find().sort({ createdAt: -1 });
-  res.json(videos);
+  try {
+    const videos = await Video.find().sort({ createdAt: -1 }).lean();
+    res.json(videos);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to load videos.' });
+  }
 });
 
 // Upload video (Admin only)
@@ -201,4 +210,12 @@ app.delete('/api/videos/:id', async (req, res) => {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`BGP TV running at http://localhost:${PORT}`);
+
+  // Keep Render server warm every 10 minutes if RENDER_EXTERNAL_URL is set
+  const siteUrl = process.env.RENDER_EXTERNAL_URL;
+  if (siteUrl) {
+    setInterval(() => {
+      fetch(`${siteUrl}/api/ping`).catch(() => {});
+    }, 10 * 60 * 1000);
+  }
 });
