@@ -1,9 +1,7 @@
 const CLOUD_NAME = 'yeo59le9';
 const UPLOAD_PRESET = 'bgp_videos';
-const PAYSTACK_PUBLIC_KEY = 'pk_test_2d537b2288302080c13e8dfe778802ef5aaa7335';
+const PAYSTACK_PUBLIC_KEY = 'pk_live_d655b9f192ebcfa13f4d719445c2d6ed7b89c957';
 
-
-// Account & Modal Elements
 const authNavBtn = document.getElementById('authNavBtn');
 const authModal = document.getElementById('authModal');
 const closeAuthModalBtn = document.getElementById('closeAuthModalBtn');
@@ -17,17 +15,16 @@ const authSubmitBtn = document.getElementById('authSubmitBtn');
 const authSwitchText = document.getElementById('authSwitchText');
 const toggleAuthModeBtn = document.getElementById('toggleAuthModeBtn');
 
-// Main Navigation & Owner Studio Elements
 const homeLogoBtn = document.getElementById('homeLogoBtn');
 const searchInput = document.getElementById('searchInput');
 const toggleStudioBtn = document.getElementById('toggleStudioBtn');
 const creatorStudio = document.getElementById('creatorStudio');
 const videoForm = document.getElementById('videoForm');
 const publishBtn = document.getElementById('publishBtn');
+const homeFeedSection = document.getElementById('homeFeedSection');
 const videoGrid = document.getElementById('videoGrid');
 const filterBtns = document.querySelectorAll('.filter-btn');
 
-// Theater Elements
 const theaterSection = document.getElementById('theaterSection');
 const backHomeBtn = document.getElementById('backHomeBtn');
 const deleteActiveBtn = document.getElementById('deleteActiveBtn');
@@ -39,7 +36,6 @@ const activeCategory = document.getElementById('activeCategory');
 const activeTitle = document.getElementById('activeTitle');
 const activeStats = document.getElementById('activeStats');
 
-// Engagement & Money-Maker Elements
 const likeBtn = document.getElementById('likeBtn');
 const likeCount = document.getElementById('likeCount');
 const whatsappShareBtn = document.getElementById('whatsappShareBtn');
@@ -47,7 +43,6 @@ const tipCreatorBtn = document.getElementById('tipCreatorBtn');
 const sponsorBanner = document.getElementById('sponsorBanner');
 const sponsorBannerText = document.getElementById('sponsorBannerText');
 
-// Comments Elements
 const commentForm = document.getElementById('commentForm');
 const commentCount = document.getElementById('commentCount');
 const commentsList = document.getElementById('commentsList');
@@ -60,7 +55,6 @@ let isRegisterMode = false;
 let logoTapCount = 0;
 let logoTapTimer = null;
 
-// Check if Owner Mode is unlocked on this device
 let isOwnerMode = localStorage.getItem('bgp_owner') === 'true';
 let currentUser = JSON.parse(localStorage.getItem('bgp_user') || 'null');
 
@@ -74,7 +68,7 @@ function applyOwnerUI() {
   }
 }
 
-// Secret Owner Unlock: Tap/Click "BGP TV" Logo 5 Times Quickly
+// Tap/click "BGP TV" logo 5 times quickly to unlock Owner Studio
 homeLogoBtn.addEventListener('click', () => {
   logoTapCount += 1;
   clearTimeout(logoTapTimer);
@@ -92,7 +86,7 @@ homeLogoBtn.addEventListener('click', () => {
   goHome();
 });
 
-// Show / Hide Password Eye Toggle
+// Password eye toggle
 togglePasswordEyeBtn.addEventListener('click', () => {
   if (authPasswordInput.type === 'password') {
     authPasswordInput.type = 'text';
@@ -115,8 +109,7 @@ function updateAccountUI() {
 
 authNavBtn.addEventListener('click', () => {
   if (currentUser) {
-    const confirmLogout = confirm(`Logged in as @${currentUser.username}. Click OK to Sign Out.`);
-    if (confirmLogout) {
+    if (confirm(`Logged in as @${currentUser.username}. Click OK to Sign Out.`)) {
       currentUser = null;
       localStorage.removeItem('bgp_user');
       updateAccountUI();
@@ -180,12 +173,14 @@ authForm.addEventListener('submit', async (e) => {
   }
 });
 
+// Return to Home Grid cleanly
 function goHome() {
   mainPlayer.pause();
   mainPlayer.removeAttribute('src');
   mainPlayer.load();
   activeVideo = null;
   theaterSection.classList.add('hidden');
+  homeFeedSection.classList.remove('hidden');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -215,7 +210,7 @@ function renderVideos() {
   });
 
   if (filtered.length === 0) {
-    videoGrid.innerHTML = '<p style="color:#888;">No videos found.</p>';
+    videoGrid.innerHTML = '<p class="empty-msg">No videos found yet.</p>';
     return;
   }
 
@@ -242,8 +237,10 @@ function renderVideos() {
   });
 }
 
+// Open single video screen (hides home grid so nothing duplicates)
 async function openVideo(video) {
   activeVideo = video;
+  homeFeedSection.classList.add('hidden');
   theaterSection.classList.remove('hidden');
 
   activeCategory.textContent = video.category;
@@ -281,18 +278,16 @@ async function openVideo(video) {
     const updated = await res.json();
     video.views = updated.views;
     activeStats.textContent = `${updated.views} views • ${video.likes || 0} likes`;
-    renderVideos();
   }
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function launchPaystack(amountNaira, purpose, onSuccessCallback) {
-  if (PAYSTACK_PUBLIC_KEY.includes('PASTE_YOUR')) {
-    const demoConfirm = confirm(
-      `Paystack Key not added yet! Click OK to simulate a successful ₦${amountNaira} payment.`
-    );
-    if (demoConfirm) onSuccessCallback();
+  if (PAYSTACK_PUBLIC_KEY.includes('YOUR_PAYSTACK')) {
+    if (confirm(`Paystack Key not added yet! Click OK to test a simulated ₦${amountNaira} payment.`)) {
+      onSuccessCallback();
+    }
     return;
   }
 
@@ -315,7 +310,7 @@ function launchPaystack(amountNaira, purpose, onSuccessCallback) {
 unlockVipBtn.addEventListener('click', () => {
   if (!activeVideo) return;
   if (!currentUser) {
-    alert('Please Sign In or Create a Free Account first so your VIP purchase is saved permanently!');
+    alert('Please Sign In or Create a Free Account first so your VIP unlock is saved permanently!');
     authModal.classList.remove('hidden');
     return;
   }
@@ -330,7 +325,7 @@ unlockVipBtn.addEventListener('click', () => {
     const data = await res.json();
     currentUser.unlockedVideos = data.unlockedVideos;
     localStorage.setItem('bgp_user', JSON.stringify(currentUser));
-    alert('Payment successful! This VIP video is now saved permanently to your account.');
+    alert('Payment successful! This VIP video is saved permanently to your account.');
     openVideo(activeVideo);
   });
 });
@@ -348,7 +343,6 @@ likeBtn.addEventListener('click', async () => {
   activeVideo.likes = updated.likes;
   likeCount.textContent = updated.likes;
   activeStats.textContent = `${activeVideo.views} views • ${updated.likes} likes`;
-  renderVideos();
 });
 
 whatsappShareBtn.addEventListener('click', () => {
@@ -358,13 +352,12 @@ whatsappShareBtn.addEventListener('click', () => {
   window.open(waUrl, '_blank');
 });
 
-// Verified Fan Comments with BGP TV Logo Badge
 function renderComments(comments) {
   commentCount.textContent = comments.length;
   commentsList.innerHTML = '';
 
   if (comments.length === 0) {
-    commentsList.innerHTML = '<p style="color:#777; font-size:13px;">Be the first verified member to comment!</p>';
+    commentsList.innerHTML = '<p class="empty-msg" style="font-size:13px;">Be the first verified member to comment!</p>';
     return;
   }
 
@@ -389,7 +382,7 @@ commentForm.addEventListener('submit', async (e) => {
   if (!activeVideo) return;
 
   if (!currentUser) {
-    alert('Please Sign In or Create a Free Account to comment with your verified BGP TV badge!');
+    alert('Please Sign In or Create a Free Account to comment with your verified badge!');
     authModal.classList.remove('hidden');
     return;
   }

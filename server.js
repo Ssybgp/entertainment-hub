@@ -11,7 +11,6 @@ mongoose.connect(process.env.MONGO_URI)
   .then(() => console.log('Connected to Entertainment MongoDB!'))
   .catch((err) => console.error('MongoDB connection error:', err));
 
-// 1. User Account Schema
 const userSchema = new mongoose.Schema({
   username: { type: String, required: true, unique: true },
   email: { type: String, required: true, unique: true },
@@ -22,7 +21,6 @@ const userSchema = new mongoose.Schema({
 
 const User = mongoose.model('User', userSchema);
 
-// 2. Video Schema
 const videoSchema = new mongoose.Schema({
   title: String,
   category: String,
@@ -44,9 +42,7 @@ const videoSchema = new mongoose.Schema({
 
 const Video = mongoose.model('Video', videoSchema);
 
-// --- USER ACCOUNT ROUTES ---
-
-// Register a new fan account
+// Register new user
 app.post('/api/register', async (req, res) => {
   try {
     const { username, email, password } = req.body;
@@ -80,7 +76,7 @@ app.post('/api/register', async (req, res) => {
   }
 });
 
-// Log in to an existing fan account
+// Log in existing user
 app.post('/api/login', async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -105,7 +101,7 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
-// Save a paid VIP video unlock permanently to the user's account
+// Save paid VIP unlock permanently
 app.post('/api/users/:userId/unlock', async (req, res) => {
   try {
     const { videoId } = req.body;
@@ -120,13 +116,13 @@ app.post('/api/users/:userId/unlock', async (req, res) => {
   }
 });
 
-// --- VIDEO ROUTES ---
-
+// Get all videos
 app.get('/api/videos', async (req, res) => {
   const videos = await Video.find().sort({ createdAt: -1 });
   res.json(videos);
 });
 
+// Upload video (Admin only)
 app.post('/api/videos', async (req, res) => {
   const sentPassword = req.headers['x-admin-password'];
   if (sentPassword !== process.env.ADMIN_PASSWORD) {
@@ -150,6 +146,7 @@ app.post('/api/videos', async (req, res) => {
   res.json({ success: true });
 });
 
+// Count view
 app.post('/api/videos/:id/view', async (req, res) => {
   const video = await Video.findByIdAndUpdate(
     req.params.id,
@@ -159,6 +156,7 @@ app.post('/api/videos/:id/view', async (req, res) => {
   res.json(video);
 });
 
+// Like video
 app.post('/api/videos/:id/like', async (req, res) => {
   const video = await Video.findByIdAndUpdate(
     req.params.id,
@@ -168,6 +166,7 @@ app.post('/api/videos/:id/like', async (req, res) => {
   res.json(video);
 });
 
+// Post verified comment
 app.post('/api/videos/:id/comment', async (req, res) => {
   const { username, text } = req.body;
   if (!username || !text || text.trim() === '') {
@@ -188,6 +187,7 @@ app.post('/api/videos/:id/comment', async (req, res) => {
   res.json(video);
 });
 
+// Delete video (Admin only)
 app.delete('/api/videos/:id', async (req, res) => {
   const sentPassword = req.headers['x-admin-password'];
   if (sentPassword !== process.env.ADMIN_PASSWORD) {
@@ -200,5 +200,5 @@ app.delete('/api/videos/:id', async (req, res) => {
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`Entertainment Hub running at http://localhost:${PORT}`);
+  console.log(`BGP TV running at http://localhost:${PORT}`);
 });
