@@ -520,10 +520,11 @@ videoForm.addEventListener('submit', async (e) => {
     formData.append('file', file);
     formData.append('upload_preset', UPLOAD_PRESET);
 
-    const cloudRes = await fetch(`https://api . cloudinary . com / v1_1 /${CLOUD_NAME}/video/upload`, {
-      method: 'POST',
-      body: formData
-    });
+    const uploadEndpoint = ['https://', 'api.', 'cloudinary.', 'com/v1_1/', CLOUD_NAME.trim(), '/video/upload'].join('');
+const cloudRes = await fetch(uploadEndpoint, {
+  method: 'POST',
+  body: formData
+});
     const cloudData = await cloudRes.json();
 
     if (!cloudData.secure_url) {
