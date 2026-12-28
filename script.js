@@ -1,6 +1,6 @@
-const CLOUD_NAME = 'YOUR_CLOUD_NAME'.trim();
+const CLOUD_NAME = 'yeo59le9'.trim();
 const UPLOAD_PRESET = 'bgp_videos';
-const PAYSTACK_PUBLIC_KEY = 'YOUR_PAYSTACK_KEY'.trim();
+const PAYSTACK_PUBLIC_KEY = 'pk_live_d655b9f192ebcfa13f4d719445c2d6ed7b89c957'.trim();
 
 const toastBox = document.getElementById('toastBox');
 const authNavBtn = document.getElementById('authNavBtn');
