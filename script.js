@@ -223,10 +223,10 @@ toggleStudioBtn.addEventListener('click', () => {
 
 // Live Video & Voice Call Controls
 function launchCallRoom(roomName) {
-  const jitsiUrl = ['https://', 'meet.', 'jit.', 'si/', roomName].join('');
-  jitsiCallFrame.src = jitsiUrl;
+  const callUrl = ['https://', 'vdo.', 'ninja/?room=', roomName, '&cleanoutput'].join('');
+  jitsiCallFrame.src = callUrl;
   callFrameWrapper.classList.remove('hidden');
-  showToast('📞 Connecting to BGP TV Live Call Room...');
+  showToast('📞 Joining BGP TV Live Call Room...');
 }
 
 openCallNavBtn.addEventListener('click', () => {
