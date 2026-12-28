@@ -1,6 +1,6 @@
-const CLOUD_NAME = 'yeo59le9';
+const CLOUD_NAME = 'yeo59le9'.trim();
 const UPLOAD_PRESET = 'bgp_videos';
-const PAYSTACK_PUBLIC_KEY = 'pk_live_d655b9f192ebcfa13f4d719445c2d6ed7b89c957';
+const PAYSTACK_PUBLIC_KEY = 'pk_live_d655b9f192ebcfa13f4d719445c2d6ed7b89c957'.trim();
 
 const toastBox = document.getElementById('toastBox');
 const authNavBtn = document.getElementById('authNavBtn');
@@ -18,6 +18,7 @@ const toggleAuthModeBtn = document.getElementById('toggleAuthModeBtn');
 
 const homeLogoBtn = document.getElementById('homeLogoBtn');
 const searchInput = document.getElementById('searchInput');
+const openCallNavBtn = document.getElementById('openCallNavBtn');
 const toggleStudioBtn = document.getElementById('toggleStudioBtn');
 const creatorStudio = document.getElementById('creatorStudio');
 const videoForm = document.getElementById('videoForm');
@@ -26,6 +27,13 @@ const homeFeedSection = document.getElementById('homeFeedSection');
 const videoGrid = document.getElementById('videoGrid');
 const filterBtns = document.querySelectorAll('.filter-btn');
 
+const callSection = document.getElementById('callSection');
+const closeCallBtn = document.getElementById('closeCallBtn');
+const joinPublicCallBtn = document.getElementById('joinPublicCallBtn');
+const unlockVipCallBtn = document.getElementById('unlockVipCallBtn');
+const callFrameWrapper = document.getElementById('callFrameWrapper');
+const jitsiCallFrame = document.getElementById('jitsiCallFrame');
+
 const theaterSection = document.getElementById('theaterSection');
 const backHomeBtn = document.getElementById('backHomeBtn');
 const deleteActiveBtn = document.getElementById('deleteActiveBtn');
@@ -33,9 +41,12 @@ const vipLockScreen = document.getElementById('vipLockScreen');
 const unlockVipBtn = document.getElementById('unlockVipBtn');
 const playerContainer = document.getElementById('playerContainer');
 const mainPlayer = document.getElementById('mainPlayer');
+const imageViewerContainer = document.getElementById('imageViewerContainer');
+const mainImageViewer = document.getElementById('mainImageViewer');
 const activeCategory = document.getElementById('activeCategory');
 const activeTitle = document.getElementById('activeTitle');
 const activeStats = document.getElementById('activeStats');
+const activeStoryBody = document.getElementById('activeStoryBody');
 
 const likeBtn = document.getElementById('likeBtn');
 const likeCount = document.getElementById('likeCount');
@@ -81,7 +92,6 @@ function applyOwnerUI() {
   }
 }
 
-// Tap/click "BGP TV" logo 5 times quickly to unlock Owner Studio
 homeLogoBtn.addEventListener('click', () => {
   logoTapCount += 1;
   clearTimeout(logoTapTimer);
@@ -99,7 +109,6 @@ homeLogoBtn.addEventListener('click', () => {
   goHome();
 });
 
-// Password eye toggle
 togglePasswordEyeBtn.addEventListener('click', () => {
   if (authPasswordInput.type === 'password') {
     authPasswordInput.type = 'text';
@@ -196,32 +205,96 @@ function goHome() {
   mainPlayer.pause();
   mainPlayer.removeAttribute('src');
   mainPlayer.load();
+  jitsiCallFrame.src = '';
+  callFrameWrapper.classList.add('hidden');
   activeVideo = null;
   theaterSection.classList.add('hidden');
+  callSection.classList.add('hidden');
   homeFeedSection.classList.remove('hidden');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 backHomeBtn.addEventListener('click', goHome);
+closeCallBtn.addEventListener('click', goHome);
 
 toggleStudioBtn.addEventListener('click', () => {
   creatorStudio.classList.toggle('hidden');
 });
 
-// Automatic Cloudinary Bandwidth & Speed Optimizer
-function getThumbnail(videoUrl) {
-  if (!videoUrl) return '';
-  return videoUrl
+// Live Video & Voice Call Controls
+function launchCallRoom(roomName) {
+  const jitsiUrl = ['https://', 'meet.', 'jit.', 'si/', roomName].join('');
+  jitsiCallFrame.src = jitsiUrl;
+  callFrameWrapper.classList.remove('hidden');
+  showToast('📞 Connecting to BGP TV Live Call Room...');
+}
+
+openCallNavBtn.addEventListener('click', () => {
+  mainPlayer.pause();
+  homeFeedSection.classList.add('hidden');
+  theaterSection.classList.add('hidden');
+  callSection.classList.remove('hidden');
+  if (isOwnerMode) {
+    launchCallRoom('BGPTV-Creator-VIP-Room');
+  }
+});
+
+joinPublicCallBtn.addEventListener('click', () => {
+  launchCallRoom('BGPTV-Public-Fan-Lounge');
+});
+
+unlockVipCallBtn.addEventListener('click', () => {
+  if (isOwnerMode) {
+    launchCallRoom('BGPTV-Creator-VIP-Room');
+    return;
+  }
+
+  const email = currentUser
+    ? currentUser.email
+    : prompt('Enter your email for your VIP Call receipt:');
+
+  if (!email || !email.includes('@')) {
+    showToast('⚠️ Please enter a valid email address');
+    return;
+  }
+
+  const handler = PaystackPop.setup({
+    key: PAYSTACK_PUBLIC_KEY,
+    email: email.trim(),
+    amount: 2000 * 100,
+    currency: 'NGN',
+    callback: function () {
+      showToast('💎 VIP Call Unlocked! Joining private room...');
+      launchCallRoom('BGPTV-Creator-VIP-Room');
+    }
+  });
+  handler.openIframe();
+});
+
+// Media Type Helpers (Video, Audio, Image, Text)
+function isAudioFile(url) {
+  return /\.(mp3|wav|m4a|ogg|aac)(\?|\$)/i.test(url || '');
+}
+
+function isImageFile(url) {
+  return /\.(jpg|jpeg|png|gif|webp|avif)(\?|\$)/i.test(url || '');
+}
+
+function getThumbnail(mediaUrl) {
+  if (!mediaUrl || isAudioFile(mediaUrl)) return '';
+  if (isImageFile(mediaUrl)) {
+    return mediaUrl.replace('/upload/', '/upload/q_auto,f_auto,w_600/');
+  }
+  return mediaUrl
     .replace('/upload/', '/upload/q_auto,f_auto,w_600/')
-    .replace(/\.[^/.]+$/, '.jpg');
+    .replace(/\.[^/.]+\$/, '.jpg');
 }
 
-function getOptimizedVideoUrl(videoUrl) {
-  if (!videoUrl || !videoUrl.includes('/upload/')) return videoUrl;
-  return videoUrl.replace('/upload/', '/upload/q_auto:good,f_auto,w_720/');
+function getOptimizedMediaUrl(mediaUrl) {
+  if (!mediaUrl || !mediaUrl.includes('/upload/') || isAudioFile(mediaUrl)) return mediaUrl;
+  return mediaUrl.replace('/upload/', '/upload/q_auto:good,f_auto,w_720/');
 }
 
-// Fetch & Render Videos (Instant Cache + Background Refresh)
 async function loadVideos() {
   if (allVideos.length > 0) {
     renderVideoGrid();
@@ -247,28 +320,42 @@ function renderVideoGrid() {
     const matchesCat = currentCategory === 'All' || v.category === currentCategory;
     const matchesSearch =
       v.title.toLowerCase().includes(searchQuery) ||
-      (v.category && v.category.toLowerCase().includes(searchQuery));
+      (v.category && v.category.toLowerCase().includes(searchQuery)) ||
+      (v.storyText && v.storyText.toLowerCase().includes(searchQuery));
     return matchesCat && matchesSearch;
   });
 
   if (filtered.length === 0) {
-    videoGrid.innerHTML = '<p class="empty-msg">No videos found in this category yet.</p>';
+    videoGrid.innerHTML = '<p class="empty-msg">No posts in this category yet.</p>';
     return;
   }
 
   videoGrid.innerHTML = filtered
     .map((video) => {
       const isVip = video.category === 'VIP Exclusive';
+      const isAudio = isAudioFile(video.videoUrl);
+      const isImage = isImageFile(video.videoUrl);
+      const isTextOnly = !video.videoUrl;
       const thumbUrl = getThumbnail(video.videoUrl);
+
       const badgeLabel = isVip
         ? `🔒 VIP • ₦${Number(video.vipPrice || 1000).toLocaleString()}`
         : video.category;
 
+      let thumbHtml = '';
+      if (isTextOnly) {
+        const snippet = (video.storyText || video.title).slice(0, 110);
+        thumbHtml = `<div class="card-thumb text-preview">${isVip ? '🔒 VIP Story' : `📰 "\${snippet}..."`}</div>`;
+      } else if (thumbUrl) {
+        const icon = isVip ? '🔒' : (isImage ? '🖼️' : '▶️');
+        thumbHtml = `<div class="card-thumb" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.65)), url('${thumbUrl}'); background-size: cover; background-position: center;">${icon}</div>`;
+      } else {
+        thumbHtml = `<div class="card-thumb">${isVip ? '🔒' : (isAudio ? '🎵' : '▶️')}</div>`;
+      }
+
       return `
         <article class="video-card" data-id="${video._id}">
-          <div class="card-thumb" style="background-image: linear-gradient(rgba(0,0,0,0.2), rgba(0,0,0,0.65)), url('${thumbUrl}'); background-size: cover; background-position: center;">
-            ${isVip ? '🔒' : '▶️'}
-          </div>
+          ${thumbHtml}
           <div class="card-body">
             <span class="badge">${badgeLabel}</span>
             <h3>${video.title}</h3>
@@ -287,7 +374,6 @@ function renderVideoGrid() {
   });
 }
 
-// Category Filter & Search
 filterBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
     filterBtns.forEach((b) => b.classList.remove('active'));
@@ -302,10 +388,10 @@ searchInput.addEventListener('input', (e) => {
   renderVideoGrid();
 });
 
-// Open Video Theater
 async function openVideo(video) {
   activeVideo = video;
   homeFeedSection.classList.add('hidden');
+  callSection.classList.add('hidden');
   theaterSection.classList.remove('hidden');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 
@@ -329,16 +415,38 @@ async function openVideo(video) {
 
   if (isVip && !hasUnlocked) {
     const price = Number(video.vipPrice || 1000);
-    unlockVipBtn.textContent = `Unlock VIP Video (₦${price.toLocaleString()})`;
+    unlockVipBtn.textContent = `Unlock VIP (₦${price.toLocaleString()})`;
     vipLockScreen.classList.remove('hidden');
     playerContainer.classList.add('hidden');
+    imageViewerContainer.classList.add('hidden');
+    activeStoryBody.classList.add('hidden');
     mainPlayer.pause();
     mainPlayer.removeAttribute('src');
   } else {
     vipLockScreen.classList.add('hidden');
-    playerContainer.classList.remove('hidden');
-    mainPlayer.src = getOptimizedVideoUrl(video.videoUrl);
-    mainPlayer.play().catch(() => {});
+
+    if (video.storyText) {
+      activeStoryBody.textContent = video.storyText;
+      activeStoryBody.classList.remove('hidden');
+    } else {
+      activeStoryBody.classList.add('hidden');
+    }
+
+    if (!video.videoUrl) {
+      playerContainer.classList.add('hidden');
+      imageViewerContainer.classList.add('hidden');
+      mainPlayer.pause();
+    } else if (isImageFile(video.videoUrl)) {
+      playerContainer.classList.add('hidden');
+      mainPlayer.pause();
+      mainImageViewer.src = getOptimizedMediaUrl(video.videoUrl);
+      imageViewerContainer.classList.remove('hidden');
+    } else {
+      imageViewerContainer.classList.add('hidden');
+      playerContainer.classList.remove('hidden');
+      mainPlayer.src = getOptimizedMediaUrl(video.videoUrl);
+      mainPlayer.play().catch(() => {});
+    }
 
     fetch(`/api/videos/${video._id}/view`, { method: 'POST' })
       .then((res) => res.json())
@@ -356,7 +464,6 @@ async function openVideo(video) {
   renderComments(video.comments || []);
 }
 
-// Unlock VIP Video with Paystack
 unlockVipBtn.addEventListener('click', () => {
   if (!activeVideo) return;
   if (!currentUser) {
@@ -389,7 +496,6 @@ unlockVipBtn.addEventListener('click', () => {
   handler.openIframe();
 });
 
-// Like Video
 likeBtn.addEventListener('click', async () => {
   if (!activeVideo) return;
   const res = await fetch(`/api/videos/${activeVideo._id}/like`, { method: 'POST' });
@@ -404,21 +510,19 @@ likeBtn.addEventListener('click', async () => {
   }
 });
 
-// WhatsApp Share (Remove spaces in wa . me / ? text=)
 whatsappShareBtn.addEventListener('click', () => {
   if (!activeVideo) return;
-  const shareText = `🎬 Watch "${activeVideo.title}" on BGP TV!\n${window.location.href}`;
-  window.open(`https://wa . me / ? text=${encodeURIComponent(shareText)}`, '_blank');
+  const shareText = `🎬 Check out "${activeVideo.title}" on BGP TV!\n${window.location.href}`;
+  const waUrl = ['https://', 'wa.', 'me/?text='].join('') + encodeURIComponent(shareText);
+  window.open(waUrl, '_blank');
 });
 
-// Copy Link Button
 copyLinkBtn.addEventListener('click', () => {
   navigator.clipboard.writeText(window.location.href).then(() => {
     showToast('🔗 Link copied! Paste anywhere to share');
   });
 });
 
-// Tip Creator (Custom Amount with ₦500 Minimum)
 tipCreatorBtn.addEventListener('click', () => {
   const rawAmount = prompt('Enter tip amount in Naira (Minimum ₦500):', '500');
   if (rawAmount === null) return;
@@ -443,14 +547,13 @@ tipCreatorBtn.addEventListener('click', () => {
     email: email.trim(),
     amount: Math.round(amountNaira * 100),
     currency: 'NGN',
-    callback: function (response) {
+    callback: function () {
       showToast(`🙏 Thank you for your ₦${amountNaira.toLocaleString()} tip!`);
     }
   });
   handler.openIframe();
 });
 
-// Comments
 function renderComments(comments) {
   commentCount.textContent = comments.length;
   if (comments.length === 0) {
@@ -497,99 +600,4 @@ commentForm.addEventListener('submit', async (e) => {
     commentTextInput.value = '';
     renderComments(updated.comments || []);
     showToast('💬 Comment posted!');
-    const idx = allVideos.findIndex((v) => v._id === updated._id);
-    if (idx !== -1) allVideos[idx] = updated;
-  }
-});
-
-// Owner Upload Video via Cloudinary (Remove spaces in api . cloudinary . com / v1_1 /)
-videoForm.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const adminPassword = prompt('Enter Admin Password to publish:');
-  if (!adminPassword) return;
-
-  const fileInput = document.getElementById('videoFileInput');
-  const file = fileInput.files[0];
-  if (!file) return;
-
-  publishBtn.disabled = true;
-  publishBtn.textContent = 'Uploading video... Please wait ⏳';
-
-  try {
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('upload_preset', UPLOAD_PRESET);
-
-    const uploadEndpoint = ['https://', 'api.', 'cloudinary.', 'com/v1_1/', CLOUD_NAME.trim(), '/video/upload'].join('');
-const cloudRes = await fetch(uploadEndpoint, {
-  method: 'POST',
-  body: formData
-});
-    const cloudData = await cloudRes.json();
-
-    if (!cloudData.secure_url) {
-      throw new Error(cloudData.error?.message || 'Cloudinary upload failed');
-    }
-
-    const saveRes = await fetch('/api/videos', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-admin-password': adminPassword
-      },
-      body: JSON.stringify({
-        title: document.getElementById('titleInput').value,
-        category: document.getElementById('categoryInput').value,
-        vipPrice: document.getElementById('vipPriceInput').value,
-        videoUrl: cloudData.secure_url,
-        sponsorText: document.getElementById('sponsorTextInput').value,
-        sponsorLink: document.getElementById('sponsorLinkInput').value
-      })
-    });
-
-    const saveData = await saveRes.json();
-    if (!saveRes.ok) {
-      showToast(saveData.error || 'Could not save video');
-    } else {
-      showToast('✅ Video Published to BGP TV!');
-      videoForm.reset();
-      creatorStudio.classList.add('hidden');
-      loadVideos();
-    }
-  } catch (err) {
-    alert(`Upload Error: ${err.message}`);
-  } finally {
-    publishBtn.disabled = false;
-    publishBtn.textContent = 'Upload & Publish Video';
-  }
-});
-
-// Owner Delete Active Video
-deleteActiveBtn.addEventListener('click', async () => {
-  if (!activeVideo) return;
-  const adminPassword = prompt('Enter Admin Password to delete this video:');
-  if (!adminPassword) return;
-
-  const res = await fetch(`/api/videos/${activeVideo._id}`, {
-    method: 'DELETE',
-    headers: { 'x-admin-password': adminPassword }
-  });
-
-  if (res.ok) {
-    showToast('🗑️ Video Deleted');
-    goHome();
-    loadVideos();
-  } else {
-    showToast('Wrong Admin Password!');
-  }
-});
-
-// Keep Render awake while user is on the page
-setInterval(() => {
-  fetch('/api/ping').catch(() => {});
-}, 8 * 60 * 1000);
-
-// Initialize App
-applyOwnerUI();
-updateAccountUI();
-loadVideos();
+    const idx = allVideos

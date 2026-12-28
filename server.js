@@ -24,7 +24,8 @@ const User = mongoose.model('User', userSchema);
 const videoSchema = new mongoose.Schema({
   title: String,
   category: String,
-  videoUrl: String,
+  videoUrl: { type: String, default: '' },
+  storyText: { type: String, default: '' },
   vipPrice: { type: Number, default: 1000 },
   sponsorText: String,
   sponsorLink: String,
@@ -121,32 +122,33 @@ app.post('/api/users/:userId/unlock', async (req, res) => {
   }
 });
 
-// Get all videos
+// Get all posts
 app.get('/api/videos', async (req, res) => {
   try {
     const videos = await Video.find().sort({ createdAt: -1 }).lean();
     res.json(videos);
   } catch (err) {
-    res.status(500).json({ error: 'Failed to load videos.' });
+    res.status(500).json({ error: 'Failed to load feed.' });
   }
 });
 
-// Upload video (Admin only)
+// Upload video, music, photo, or text post (Admin only)
 app.post('/api/videos', async (req, res) => {
   const sentPassword = req.headers['x-admin-password'];
   if (sentPassword !== process.env.ADMIN_PASSWORD) {
     return res.status(401).json({ error: 'Wrong Admin Password!' });
   }
 
-  const { title, category, videoUrl, vipPrice, sponsorText, sponsorLink } = req.body;
-  if (!title || !videoUrl) {
-    return res.status(400).json({ error: 'Title and Video file are required.' });
+  const { title, category, videoUrl, storyText, vipPrice, sponsorText, sponsorLink } = req.body;
+  if (!title || (!videoUrl && !storyText)) {
+    return res.status(400).json({ error: 'Title and either a media file or text story are required.' });
   }
 
   await Video.create({
     title: title.trim(),
     category: category || 'Trending',
-    videoUrl: videoUrl.trim(),
+    videoUrl: videoUrl ? videoUrl.trim() : '',
+    storyText: storyText ? storyText.trim() : '',
     vipPrice: Number(vipPrice) || 1000,
     sponsorText: sponsorText ? sponsorText.trim() : '',
     sponsorLink: sponsorLink ? sponsorLink.trim() : ''
@@ -155,7 +157,7 @@ app.post('/api/videos', async (req, res) => {
   res.json({ success: true });
 });
 
-// Count view
+// Count view/read
 app.post('/api/videos/:id/view', async (req, res) => {
   const video = await Video.findByIdAndUpdate(
     req.params.id,
@@ -165,7 +167,7 @@ app.post('/api/videos/:id/view', async (req, res) => {
   res.json(video);
 });
 
-// Like video
+// Like post
 app.post('/api/videos/:id/like', async (req, res) => {
   const video = await Video.findByIdAndUpdate(
     req.params.id,
@@ -196,7 +198,7 @@ app.post('/api/videos/:id/comment', async (req, res) => {
   res.json(video);
 });
 
-// Delete video (Admin only)
+// Delete post (Admin only)
 app.delete('/api/videos/:id', async (req, res) => {
   const sentPassword = req.headers['x-admin-password'];
   if (sentPassword !== process.env.ADMIN_PASSWORD) {
@@ -211,7 +213,6 @@ const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`BGP TV running at http://localhost:${PORT}`);
 
-  // Keep Render server warm every 10 minutes if RENDER_EXTERNAL_URL is set
   const siteUrl = process.env.RENDER_EXTERNAL_URL;
   if (siteUrl) {
     setInterval(() => {

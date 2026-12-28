@@ -3,19 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BGP TV — Comedy, Music & Exclusive Videos</title>
+  <title>BGP TV — Comedy, Music, Gist & Live Calls</title>
   <link rel="stylesheet" href="style.css">
-  <script src="https://js.paystack.co/v1/inline.js"></script>
+  <script src="https://js . paystack . co / v1 / inline . js"></script>
 </head>
 <body>
   <div id="toastBox" class="toast hidden"></div>
 
   <header class="navbar">
     <div id="homeLogoBtn" class="logo">🎬 BGP <span>TV</span></div>
-    <input type="text" id="searchInput" class="search-bar" placeholder="Search skits, music, VIP...">
+    <input type="text" id="searchInput" class="search-bar" placeholder="Search skits, music, photos, gist...">
     <div class="nav-actions">
+      <button id="openCallNavBtn" class="call-nav-btn">📞 Live Call</button>
       <button id="authNavBtn" class="auth-btn">👤 Sign In</button>
-      <button id="toggleStudioBtn" class="studio-btn hidden">+ Upload</button>
+      <button id="toggleStudioBtn" class="studio-btn hidden">+ Post</button>
     </div>
   </header>
 
@@ -46,48 +47,77 @@
   </div>
 
   <main class="container">
-    <!-- Owner Studio Upload Panel -->
+    <!-- Owner Studio Upload Panel (Supports Video, Music, Photo & Text Posts) -->
     <section id="creatorStudio" class="studio-panel hidden">
-      <h2>Owner Studio — Upload Video</h2>
+      <h2>Owner Studio — Publish Video, Music, Photo or Text</h2>
       <form id="videoForm">
-        <input type="text" id="titleInput" placeholder="Video Title" required>
+        <input type="text" id="titleInput" placeholder="Post Title / Headline" required>
         <select id="categoryInput">
-          <option value="Trending">Trending</option>
-          <option value="Comedy">Comedy</option>
-          <option value="Music">Music</option>
-          <option value="VIP Exclusive">VIP Exclusive (Paid Lock)</option>
+          <option value="Trending">🔥 Trending</option>
+          <option value="Comedy">😂 Comedy</option>
+          <option value="Music">🎵 Music</option>
+          <option value="Photos & Memes">🖼️ Photos & Memes</option>
+          <option value="Gist & News">📰 Gist & News (Text)</option>
+          <option value="VIP Exclusive">🔒 VIP Exclusive (Paid Lock)</option>
         </select>
         <input type="number" id="vipPriceInput" placeholder="VIP Price in Naira (default: 1000)" value="1000">
-        <label class="file-label">Select Video File (MP4, MOV, WebM):</label>
-        <input type="file" id="videoFileInput" accept="video/*" required>
+        <label class="file-label">Optional Media File (MP4, MOV, MP3, JPG, PNG):</label>
+        <input type="file" id="videoFileInput" accept="video/*,audio/*,image/*,.mp3,.wav,.m4a">
+        <textarea id="storyTextInput" rows="4" placeholder="Write caption, gist, lyrics, or full text post here..."></textarea>
         <input type="text" id="sponsorTextInput" placeholder="Optional Ad/Sponsor Text">
         <input type="url" id="sponsorLinkInput" placeholder="Optional Affiliate/Sponsor Link (https://...)">
-        <button type="submit" id="publishBtn" class="publish-btn">Upload & Publish Video</button>
+        <button type="submit" id="publishBtn" class="publish-btn">Publish to BGP TV</button>
       </form>
     </section>
 
-    <!-- Dedicated Watch Screen -->
+    <!-- Live Video & Voice Call Lounge -->
+    <section id="callSection" class="theater hidden">
+      <div class="theater-top-bar">
+        <button id="closeCallBtn" class="back-btn">← Back to Feed</button>
+        <span class="badge">LIVE CALL LOUNGE</span>
+      </div>
+
+      <div class="call-header-box">
+        <h2>📞 BGP TV Live Video & Voice Call Room</h2>
+        <p>Join the free live fan hangout room below, or unlock a private 1-on-1 VIP Video/Audio Call with the creator.</p>
+        <div class="call-mode-btns">
+          <button id="joinPublicCallBtn" class="action-btn whatsapp-btn">🎙️ Join Free Fan Room</button>
+          <button id="unlockVipCallBtn" class="unlock-btn">💎 Book Private VIP Call (₦2,000)</button>
+        </div>
+      </div>
+
+      <div id="callFrameWrapper" class="call-frame-wrapper hidden">
+        <iframe id="jitsiCallFrame" allow="camera; microphone; fullscreen; display-capture; autoplay" allowfullscreen></iframe>
+      </div>
+    </section>
+
+    <!-- Dedicated Watch / Listen / Read Screen -->
     <section id="theaterSection" class="theater hidden">
       <div class="theater-top-bar">
         <button id="backHomeBtn" class="back-btn">← Back to Home</button>
-        <button id="deleteActiveBtn" class="delete-btn hidden">Delete Video</button>
+        <button id="deleteActiveBtn" class="delete-btn hidden">Delete Post</button>
       </div>
 
       <div id="vipLockScreen" class="vip-lock hidden">
         <div class="lock-icon">🔒</div>
-        <h2>VIP Exclusive Video</h2>
-        <p>Sign in and unlock this full exclusive video to save it permanently to your account!</p>
-        <button id="unlockVipBtn" class="unlock-btn">Unlock VIP Video (₦1,000)</button>
+        <h2>VIP Exclusive Content</h2>
+        <p>Sign in and unlock this exclusive content to save it permanently to your account!</p>
+        <button id="unlockVipBtn" class="unlock-btn">Unlock VIP (₦1,000)</button>
       </div>
 
       <div id="playerContainer" class="video-wrapper">
         <video id="mainPlayer" controls playsinline preload="metadata"></video>
       </div>
 
+      <div id="imageViewerContainer" class="image-viewer hidden">
+        <img id="mainImageViewer" alt="BGP TV Post">
+      </div>
+
       <div class="now-playing-info">
         <span id="activeCategory" class="badge">Trending</span>
-        <h1 id="activeTitle">Video Title</h1>
+        <h1 id="activeTitle">Title</h1>
         <p id="activeStats" class="views-text">0 views • 0 likes</p>
+        <div id="activeStoryBody" class="story-body hidden"></div>
       </div>
 
       <div class="action-bar">
@@ -114,7 +144,7 @@
     <!-- Home Feed Screen -->
     <div id="homeFeedSection">
       <div id="globalAdBanner" class="global-ad">
-        🔥 <strong>BGP TV Entertainment Hub</strong> — Watch viral comedy skits, music drops & VIP exclusives!
+        🔥 <strong>BGP TV Entertainment Hub</strong> — Watch comedy skits, stream music, read gist & join live calls!
       </div>
 
       <section class="filters">
@@ -122,7 +152,9 @@
         <button class="filter-btn" data-cat="Trending">🔥 Trending</button>
         <button class="filter-btn" data-cat="Comedy">😂 Comedy</button>
         <button class="filter-btn" data-cat="Music">🎵 Music</button>
-        <button class="filter-btn" data-cat="VIP Exclusive">🔒 VIP Exclusive</button>
+        <button class="filter-btn" data-cat="Photos & Memes">🖼️ Photos</button>
+        <button class="filter-btn" data-cat="Gist & News">📰 Gist</button>
+        <button class="filter-btn" data-cat="VIP Exclusive">🔒 VIP</button>
       </section>
 
       <section id="videoGrid" class="video-grid">
