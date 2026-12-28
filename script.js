@@ -1,6 +1,6 @@
-const CLOUD_NAME = 'yeo59le9'.trim();
+const CLOUD_NAME = 'YOUR_CLOUD_NAME'.trim();
 const UPLOAD_PRESET = 'bgp_videos';
-const PAYSTACK_PUBLIC_KEY = 'pk_live_d655b9f192ebcfa13f4d719445c2d6ed7b89c957'.trim();
+const PAYSTACK_PUBLIC_KEY = 'YOUR_PAYSTACK_KEY'.trim();
 
 const toastBox = document.getElementById('toastBox');
 const authNavBtn = document.getElementById('authNavBtn');
@@ -600,4 +600,106 @@ commentForm.addEventListener('submit', async (e) => {
     commentTextInput.value = '';
     renderComments(updated.comments || []);
     showToast('💬 Comment posted!');
-    const idx = allVideos
+    const idx = allVideos.findIndex((v) => v._id === updated._id);
+    if (idx !== -1) allVideos[idx] = updated;
+  }
+});
+
+videoForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fileInput = document.getElementById('videoFileInput');
+  const file = fileInput.files[0];
+  const storyText = document.getElementById('storyTextInput').value.trim();
+
+  if (!file && !storyText) {
+    showToast('⚠️ Select a file OR write some text/gist first!');
+    return;
+  }
+
+  const adminPassword = prompt('Enter Admin Password to publish:');
+  if (!adminPassword) return;
+
+  publishBtn.disabled = true;
+  publishBtn.textContent = 'Publishing... Please wait ⏳';
+
+  try {
+    let uploadedUrl = '';
+
+    if (file) {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('upload_preset', UPLOAD_PRESET);
+
+      const uploadEndpoint = ['https://', 'api.', 'cloudinary.', 'com/v1_1/', CLOUD_NAME, '/auto/upload'].join('');
+      const cloudRes = await fetch(uploadEndpoint, {
+        method: 'POST',
+        body: formData
+      });
+      const cloudData = await cloudRes.json();
+
+      if (!cloudData.secure_url) {
+        throw new Error(cloudData.error?.message || 'Cloudinary upload failed');
+      }
+      uploadedUrl = cloudData.secure_url;
+    }
+
+    const saveRes = await fetch('/api/videos', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-admin-password': adminPassword
+      },
+      body: JSON.stringify({
+        title: document.getElementById('titleInput').value,
+        category: document.getElementById('categoryInput').value,
+        vipPrice: document.getElementById('vipPriceInput').value,
+        videoUrl: uploadedUrl,
+        storyText: storyText,
+        sponsorText: document.getElementById('sponsorTextInput').value,
+        sponsorLink: document.getElementById('sponsorLinkInput').value
+      })
+    });
+
+    const saveData = await saveRes.json();
+    if (!saveRes.ok) {
+      showToast(saveData.error || 'Could not save post');
+    } else {
+      showToast('✅ Published to BGP TV!');
+      videoForm.reset();
+      creatorStudio.classList.add('hidden');
+      loadVideos();
+    }
+  } catch (err) {
+    alert(`Upload Error: ${err.message}`);
+  } finally {
+    publishBtn.disabled = false;
+    publishBtn.textContent = 'Publish to BGP TV';
+  }
+});
+
+deleteActiveBtn.addEventListener('click', async () => {
+  if (!activeVideo) return;
+  const adminPassword = prompt('Enter Admin Password to delete:');
+  if (!adminPassword) return;
+
+  const res = await fetch(`/api/videos/${activeVideo._id}`, {
+    method: 'DELETE',
+    headers: { 'x-admin-password': adminPassword }
+  });
+
+  if (res.ok) {
+    showToast('🗑️ Deleted');
+    goHome();
+    loadVideos();
+  } else {
+    showToast('Wrong Admin Password!');
+  }
+});
+
+setInterval(() => {
+  fetch('/api/ping').catch(() => {});
+}, 8 * 60 * 1000);
+
+applyOwnerUI();
+updateAccountUI();
+loadVideos();
